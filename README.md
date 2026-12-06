@@ -14,4 +14,4 @@ Mở trang bằng Safari → Chia sẻ → **Thêm vào MH chính**.
 Mở trang bằng Chrome → menu ⋮ → **Cài đặt ứng dụng**.
 
 ## Cập nhật
-Thay `index.html`, rồi đổi tên `CACHE` trong `sw.js` (ví dụ `domin-v13` → `domin-v14`).
+Thay `index.html`, rồi đổi tên `CACHE` trong `sw.js` (ví dụ `domin-v14` → `domin-v15`).

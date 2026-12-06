@@ -33,6 +33,7 @@ header{grid-area:h} main{grid-area:m} footer{grid-area:f}
 body{padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
 .cell{-webkit-user-select:none;user-select:none}
 button,.stat,.seg{font-family:inherit;touch-action:manipulation}
+html,body,header,footer,.overlay,.card{touch-action:manipulation}
 header{padding:10px 12px 4px;display:flex;flex-direction:column;gap:8px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .stat{flex:1;max-width:130px;padding:8px 10px;background:var(--panel);border:1px solid var(--line);
@@ -1480,6 +1481,15 @@ const Solver = (() => {
   $('resume').addEventListener('click', resumeGame);
   $('winp').addEventListener('click', explainWinProb);
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+  // iOS Safari: gõ đúp vẫn có thể phóng to ở chỗ không phải nút bấm (bàn chơi, khoảng trống, bảng thông báo).
+  // Game xử lý chạm bằng pointerup nên chặn touchend thứ hai không làm mất thao tác nào.
+  let lastTap = 0;
+  document.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastTap < 350 && e.touches.length === 0 &&
+        !e.target.closest('button, select, label, input, a')) e.preventDefault();
+    lastTap = now;
+  }, { passive: false });
 
   $('levelSel').value = level;
   renderNG();

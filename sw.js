@@ -1,6 +1,6 @@
 // Service worker: cache-first, chạy offline hoàn toàn sau lần mở đầu tiên.
 // Khi cập nhật game: đổi CACHE (vd domin-v2) để máy tải bản mới.
-const CACHE = 'domin-v13';
+const CACHE = 'domin-v14';
 const ASSETS = ['./', './index.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
