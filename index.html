@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dò mìn">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Dò mìn – Minesweeper cảm ứng</title>
+<style>
+:root{
+  --bg:#0b1220; --panel:#131c2e; --line:#24324a;
+  --cell:#2b3a55; --cell-hi:#3a4d71; --cell-lo:#1d2840;
+  --open:#162038; --text:#e6edf7; --muted:#8a9bb8;
+  --accent:#f59e0b; --danger:#ef4444; --bot:#22d3ee;
+  --cs:32px; --cols:9;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  overscroll-behavior:none}
+/* Dọc: header / bàn / footer. Ngang: cột điều khiển bên trái, bàn chiếm phần còn lại */
+body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-areas:"h" "m" "f";height:100vh;height:100dvh;overflow:hidden;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+header{grid-area:h} main{grid-area:m} footer{grid-area:f}
+body{padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+.cell{-webkit-user-select:none;user-select:none}
+button,.stat,.seg{font-family:inherit;touch-action:manipulation}
+header{padding:10px 12px 4px;display:flex;flex-direction:column;gap:8px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stat{flex:1;max-width:130px;padding:8px 10px;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;font:700 20px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+  display:flex;align-items:center;justify-content:center;gap:6px;font-variant-numeric:tabular-nums}
+.stat small{font-size:15px}
+.face{width:54px;height:54px;border-radius:16px;border:1px solid var(--line);
+  background:var(--panel);font-size:30px;line-height:1;cursor:pointer;padding:0}
+.face:active{transform:scale(.94)}
+.row{display:flex;gap:8px}
+.seg{flex:1;display:flex;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);
+  font-weight:600;font-size:14px;padding:9px 4px;border-radius:9px;cursor:pointer}
+.seg button.on{background:var(--cell-hi);color:var(--text)}
+.icon-btn{width:46px;min-height:42px;border:1px solid var(--line);background:var(--panel);color:var(--text);
+  border-radius:12px;font-size:18px;cursor:pointer;padding:0;opacity:.55}
+.icon-btn.on{background:var(--cell-hi);opacity:1;border-color:#4b6290}
+#bot{width:62px;font-size:24px;opacity:1}
+#bot.on{background:var(--bot);border-color:var(--bot)}
+.icon-btn.na{opacity:.25;cursor:not-allowed;filter:grayscale(1)}
+.seg .ls{display:none}
+.lvl{position:relative;flex:0 0 auto}
+.lvl select{-webkit-appearance:none;appearance:none;height:42px;min-width:118px;padding:0 34px 0 14px;
+  border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);
+  font:600 15px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.lvl select:focus{outline:2px solid #4b6290;outline-offset:1px}
+.lvl::after{content:'';position:absolute;right:14px;top:50%;width:8px;height:8px;margin-top:-6px;
+  border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.lvl option{background:var(--panel);color:var(--text)}
+/* iOS Safari tự phóng to trang khi chạm ô chọn có chữ < 16px */
+@supports (-webkit-touch-callout: none) { .lvl select{font-size:16px !important} }
+body.nobot #bot{display:none}
+.set-card{max-width:360px;text-align:left}
+.set-card h2{text-align:center;margin:0 0 14px}
+.sw-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line);cursor:pointer;font-size:15px}
+.sw-row span{flex:1;line-height:1.35}
+.sw-row small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.sw-row input{position:absolute;opacity:0;pointer-events:none}
+.sw{flex:0 0 50px;height:30px;border-radius:15px;background:var(--cell-lo);border:1px solid var(--line);position:relative;transition:background .2s}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#cbd5e1;transition:transform .2s}
+.sw-row input:checked + .sw{background:var(--bot);border-color:var(--bot)}
+.sw-row input:checked + .sw::after{transform:translateX(20px);background:#fff}
+main{flex:1;min-height:0;overflow:auto;display:flex;padding:8px;
+  touch-action:none;overscroll-behavior:contain;scrollbar-width:thin}
+#board{margin:auto;display:grid;gap:2px;
+  grid-template-columns:repeat(var(--cols),var(--cs));grid-auto-rows:var(--cs)}
+.cell{width:var(--cs);height:var(--cs);border-radius:max(3px,calc(var(--cs)*.16));
+  background:var(--cell);box-shadow:inset 0 -3px 0 var(--cell-lo),inset 0 2px 0 var(--cell-hi);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:calc(var(--cs)*.56);line-height:1;transition:transform .06s}
+.cell.press{transform:scale(.88);background:var(--cell-hi)}
+.cell.open{background:var(--open);box-shadow:none}
+.cell.boom{background:var(--danger)}
+.cell.wrong{background:#3b2232}
+.cell.f{font-size:calc(var(--cs)*.5)}
+.cell.hl{box-shadow:inset 0 0 0 2px var(--bot)}
+.cell.guess{box-shadow:inset 0 0 0 3px var(--accent)}
+.n1{color:#60a5fa}.n2{color:#4ade80}.n3{color:#f87171}.n4{color:#c084fc}
+.n5{color:#fb923c}.n6{color:#22d3ee}.n7{color:#f1f5f9}.n8{color:#94a3b8}
+footer{padding:6px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.mode-tg{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 14px;
+  border:1px solid var(--line);border-radius:12px;background:var(--cell-hi);color:var(--text);
+  font:700 17px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.mode-tg .mi{font-size:20px}
+.mode-tg.flag{background:var(--accent);border-color:var(--accent);color:#1a1206}
+.mode-tg:active{transform:scale(.97)}
+.hint{color:var(--muted);font-size:12.5px;text-align:center;min-height:32px;
+  display:flex;align-items:center;justify-content:center;line-height:1.3}
+.hint b{color:var(--text)}
+/* Điện thoại: badge 🎯 nằm cùng hàng nút chế độ + bot để bàn không bị co giữa ván */
+@media (max-width:559px){
+  footer{flex-direction:row;flex-wrap:wrap;align-items:stretch;
+    padding-bottom:max(12px, env(safe-area-inset-bottom,0px))}
+  footer .row{flex:1 1 0;min-width:0}
+  footer .winp{flex:0 0 auto;font-size:15px;padding:6px 8px;gap:3px;align-items:center}
+  footer .winp small{display:none}
+  .mode-tg{font-size:16px}
+  #bot{width:52px}
+  .hint{flex:1 1 100%}
+}
+@media (max-width:400px){
+  header .row{gap:5px}
+  header .icon-btn{width:38px;font-size:16px}
+  .lvl select{min-width:0;padding:0 28px 0 10px;font-size:14px}
+  .lvl::after{right:11px}
+}
+/* Tablet/màn rộng: header 1 hàng, footer 1 hàng -> dành tối đa chỗ cho bàn */
+@media (min-width:560px){
+  header{flex-direction:row;align-items:center;padding:8px 10px 2px;gap:8px}
+  .top{flex:0 0 auto;gap:6px}
+  .stat{flex:0 0 auto;min-width:74px;max-width:none;font-size:18px;padding:8px 8px}
+  .stat small{font-size:13px}
+  .face{width:46px;height:46px;font-size:26px;border-radius:14px}
+  header .row{flex:1;min-width:0}
+  .seg button{padding:9px 4px}
+  .icon-btn{width:44px}
+  footer{flex-direction:row;align-items:center;padding:2px 10px 8px;gap:10px}
+  footer .row{flex:0 0 auto;flex-wrap:nowrap}
+  .mode-tg{flex:0 0 128px;min-height:48px;font-size:16px;padding:0 10px}
+  .winp{flex:0 0 auto}
+  #bot{min-height:48px}
+  /* Gợi ý nằm ngay trong thanh dưới, luôn hiện, tối đa 2 dòng */
+  .hint{flex:1 1 0;min-width:0;min-height:0;justify-content:flex-start;text-align:left;
+    font-size:12.5px;line-height:1.35;padding:2px 2px}
+  .hint span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+}
+/* Ngang rộng: gộp tất cả vào 1 thanh trên cùng */
+@media (orientation:landscape) and (min-width:860px){
+  body{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
+    grid-template-areas:"h f" "m m"}
+  header{padding:6px 4px 2px 10px}
+  footer{padding:6px 10px 2px 4px}
+  header .row{flex:0 1 auto}
+  header .row .lvl{flex:0 0 auto}
+  footer .row{flex:0 0 auto}
+  .mode-tg{flex:0 0 120px;min-height:44px;font-size:15px}
+  /* Gợi ý thành thông báo nổi góc dưới, tự ẩn */
+  .hint{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:70vw;z-index:5;
+    background:rgba(19,28,46,.92);border:1px solid var(--line);border-radius:12px;padding:7px 14px;
+    font-size:13px;text-align:center;justify-content:center;pointer-events:none;flex:0 0 auto;
+    opacity:0;transition:opacity .3s}
+  .hint.show{opacity:1}
+  main{padding:4px 8px 8px}
+}
+.overlay{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(5,9,18,.62);display:none;
+  align-items:center;justify-content:center;padding:24px;z-index:10}
+.overlay.show{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;
+  padding:24px 22px 16px;max-width:320px;width:100%;text-align:center;
+  box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.card .big{font-size:46px;line-height:1}
+.card h2{margin:8px 0 6px;font-size:24px}
+.card p{margin:4px 0;color:var(--muted);font-size:15px}
+.card p b{color:var(--text)}
+.card .primary{margin-top:18px;width:100%;padding:15px;border:0;border-radius:13px;
+  background:var(--accent);color:#1a1206;font-weight:700;font-size:16px;cursor:pointer}
+.card .ghost{width:100%;margin-top:4px;padding:12px;border:0;background:transparent;
+  color:var(--muted);font-size:15px;cursor:pointer}
+#board.hidden{visibility:hidden}
+/* Xác suất thắng cuối ván */
+.winp{display:none;align-items:baseline;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;
+  border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);cursor:pointer;
+  font:700 18px/1 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;font-variant-numeric:tabular-nums}
+.winp.show{display:flex}
+.winp small{font:600 12px system-ui,sans-serif;color:var(--muted)}
+.winp.ok{border-color:#15803d;color:#4ade80}
+.winp.mid{border-color:#b45309;color:#fbbf24}
+.winp.low{border-color:#b91c1c;color:#f87171}
+.winp.dens{border-color:#2f4a78;color:#93c5fd}
+#clock{cursor:pointer}
+.rec-card{max-width:380px;text-align:left;max-height:90vh;overflow:auto}
+.rec-card h2{text-align:center;margin:0 0 10px}
+.rec-tabs{margin-bottom:10px}
+.rec-sub{text-align:center;margin:-4px 0 10px!important;font-size:13px}
+.rec-list{list-style:none;margin:0;padding:0;min-height:190px}
+.rec-list li{display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid var(--line);
+  font-size:15px;color:var(--muted)}
+.rec-list li b{color:var(--text);font:700 17px ui-monospace,Menlo,monospace;min-width:84px}
+.rec-list li .rk{width:24px;text-align:center}
+.rec-list li.new{background:rgba(245,158,11,.12);border-radius:8px}
+.rec-list .empty{justify-content:center;border:0;padding:40px 0}
+.rec-store{font-size:12.5px;color:var(--muted);margin:10px 2px 0;line-height:1.4}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="stat" title="Mìn còn lại"><small>💣</small><span id="mines">010</span></div>
+    <button class="face" id="face" aria-label="Ván mới">🙂</button>
+    <div class="stat" id="clock" title="Chạm để tạm dừng"><small>⏱</small><span id="time">000</span></div>
+  </div>
+  <div class="row">
+    <div class="lvl">
+      <select id="levelSel" aria-label="Mức độ">
+        <option value="easy">Dễ</option>
+        <option value="medium">Vừa</option>
+        <option value="hard">Khó</option>
+        <option value="expert">Chuyên gia</option>
+      </select>
+    </div>
+    <button class="icon-btn" id="ng" aria-label="Bàn không cần đoán" title="Bàn không cần đoán">🧩</button>
+    <button class="icon-btn" id="zoom" aria-label="Phóng to ô" title="Phóng to ô">🔍</button>
+    <button class="icon-btn" id="fs" aria-label="Toàn màn hình" title="Toàn màn hình"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="icon-btn" id="recBtn" aria-label="Kỷ lục" title="Kỷ lục" style="opacity:1">🏆</button>
+    <button class="icon-btn" id="setBtn" aria-label="Cài đặt" title="Cài đặt" style="opacity:1">⚙️</button>
+  </div>
+</header>
+
+<main id="main"><div id="board"></div></main>
+
+<footer>
+  <div class="row">
+    <button class="mode-tg" id="modeBtn" aria-pressed="false" title="Đổi chế độ Đào / Cắm cờ (phím F)">
+      <span class="mi" id="modeIcon">⛏️</span><span class="ml" id="modeLbl">Đào</span>
+    </button>
+    <button class="icon-btn" id="bot" aria-label="Bot tự chơi" title="Bot tự chơi">🤖</button>
+  </div>
+  <button class="winp" id="winp" aria-live="polite" title="Xác suất (chạm để xem giải thích)"></button>
+  <div class="hint" id="hint"></div>
+</footer>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <div class="big" id="ovIcon">🎉</div>
+    <h2 id="ovTitle">Thắng!</h2>
+    <p id="ovMsg"></p>
+    <p id="ovBest"></p>
+    <button class="primary" id="again">Chơi lại</button>
+    <button class="ghost" id="view">Xem bàn</button>
+  </div>
+</div>
+
+<div class="overlay" id="pauseOv">
+  <div class="card">
+    <div class="big">😴</div>
+    <h2>Tạm dừng</h2>
+    <p>Đồng hồ đã dừng. Bàn chơi được che lại cho công bằng.</p>
+    <button class="primary" id="resume">Chơi tiếp</button>
+  </div>
+</div>
+
+<div class="overlay" id="setOv">
+  <div class="card set-card">
+    <h2>⚙️ Cài đặt</h2>
+    <label class="sw-row">
+      <span>🤖 Hiện nút <b>Bot tự chơi</b><small>Ván có dùng bot không được tính kỷ lục</small></span>
+      <input type="checkbox" id="optBot"><i class="sw"></i>
+    </label>
+    <button class="primary" id="setClose">Đóng</button>
+  </div>
+</div>
+
+<div class="overlay" id="recOv">
+  <div class="card rec-card">
+    <h2>🏆 Kỷ lục</h2>
+    <p class="rec-sub" id="recSub"></p>
+    <div class="seg rec-tabs" id="recTabs">
+      <button data-level="easy">Dễ</button>
+      <button data-level="medium">Vừa</button>
+      <button data-level="hard">Khó</button>
+      <button data-level="expert"><span class="lf">Chuyên gia</span><span class="ls">C.gia</span></button>
+    </div>
+    <ul class="rec-list" id="recList"></ul>
+    <div class="rec-store" id="recStore"></div>
+    <button class="primary" id="recClose">Đóng</button>
+  </div>
+</div>
+
+<script>
+// ==== SOLVER START ====
+const Solver = (() => {
+  const NODE_CAP = 150000;
+
+  function geom(R, C) {
+    const N = R * C, nb = new Array(N);
+    for (let i = 0; i < N; i++) {
+      const r = (i / C) | 0, c = i % C, o = [];
+      for (let dr = -1; dr <= 1; dr++)
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < R && nc >= 0 && nc < C) o.push(nr * C + nc);
+        }
+      nb[i] = o;
+    }
+    return { R, C, N, nb };
+  }
+
+  function binom(n, k) {
+    if (k < 0 || k > n) return 0;
+    k = Math.min(k, n - k);
+    let r = 1;
+    for (let j = 1; j <= k; j++) r = r * (n - k + j) / j;
+    return r;
+  }
+
+  function conv(a, b) {
+    const r = new Float64Array(a.length + b.length - 1);
+    for (let i = 0; i < a.length; i++) if (a[i])
+      for (let j = 0; j < b.length; j++) r[i + j] += a[i] * b[j];
+    return r;
+  }
+
+  // Liệt kê mọi cấu hình hợp lệ của 1 thành phần frontier (backtracking + cắt tỉa)
+  function enumerate(cl, L) {
+    const cellToCons = new Map();
+    cl.forEach((c, ci) => c.cells.forEach(x => {
+      let a = cellToCons.get(x); if (!a) cellToCons.set(x, a = []); a.push(ci);
+    }));
+    // Thứ tự BFS để ràng buộc được "đóng" sớm -> cắt tỉa tốt
+    const local = new Map(), order = [], seenC = new Uint8Array(cl.length);
+    const q = [cl[0].cells[0]]; local.set(q[0], 0); order.push(q[0]);
+    for (let h = 0; h < q.length; h++) {
+      for (const ci of cellToCons.get(q[h])) {
+        if (seenC[ci]) continue; seenC[ci] = 1;
+        for (const y of cl[ci].cells) if (!local.has(y)) { local.set(y, order.length); order.push(y); q.push(y); }
+      }
+    }
+    const n = order.length, nc = cl.length;
+    const need = Int32Array.from(cl, c => c.need);
+    const cu = Int32Array.from(cl, c => c.cells.length), cm = new Int32Array(nc);
+    const cc = order.map(x => cellToCons.get(x));
+    const assign = new Uint8Array(n), cnt = [], per = [];
+    let nodes = 0, aborted = false;
+
+    (function rec(d, m) {
+      if (aborted) return;
+      if (++nodes > NODE_CAP) { aborted = true; return; }
+      if (d === n) {
+        if (!per[m]) { per[m] = new Float64Array(n); cnt[m] = 0; }
+        cnt[m]++;
+        const p = per[m];
+        for (let x = 0; x < n; x++) if (assign[x]) p[x]++;
+        return;
+      }
+      for (let v = 0; v <= 1; v++) {
+        if (v && m >= L) break;
+        assign[d] = v;
+        const cs = cc[d]; let ok = true;
+        for (const ci of cs) { cu[ci]--; cm[ci] += v; }
+        for (const ci of cs) if (cm[ci] > need[ci] || cm[ci] + cu[ci] < need[ci]) { ok = false; break; }
+        if (ok) rec(d + 1, m + v);
+        for (const ci of cs) { cu[ci]++; cm[ci] -= v; }
+      }
+      assign[d] = 0;
+    })(0, 0);
+
+    const dist = new Float64Array(Math.max(1, cnt.length));
+    for (let i = 0; i < cnt.length; i++) dist[i] = cnt[i] || 0;
+    return { order, n, dist, per, aborted };
+  }
+
+  // k[i]: 0 = chưa biết, 1 = đã mở (dùng adj[i]), 2 = mìn đã suy ra.
+  // Chỉ đọc adj của ô đã mở -> bot không nhìn trộm.
+  function analyze(g, k, adj, M, wantProb) {
+    const { N, nb } = g;
+    let known = 0, unk = 0;
+    for (let i = 0; i < N; i++) { if (k[i] === 2) known++; else if (k[i] === 0) unk++; }
+    const L = M - known;
+    const safe = new Set(), mines = new Set();
+    let prob = null, exact = true, stage = '';
+    const out = () => ({ safe: [...safe], mines: [...mines], prob, exact, stage });
+    const found = () => safe.size || mines.size;
+
+    // Ràng buộc: tập ô ẩn quanh 1 ô số + số mìn còn thiếu
+    const cons = [], seen = new Set();
+    for (let i = 0; i < N; i++) {
+      if (k[i] !== 1) continue;
+      const cells = []; let m = 0;
+      for (const j of nb[i]) { if (k[j] === 0) cells.push(j); else if (k[j] === 2) m++; }
+      if (!cells.length) continue;
+      const key = cells.join(',');
+      if (seen.has(key)) continue;
+      seen.add(key); cons.push({ cells, need: adj[i] - m });
+    }
+
+    // Luật 1: suy luận cục bộ
+    for (const c of cons) {
+      if (c.need === 0) c.cells.forEach(x => safe.add(x));
+      else if (c.need === c.cells.length) c.cells.forEach(x => mines.add(x));
+    }
+    stage = 'local';
+    if (!wantProb && found()) return out();
+
+    // Luật 2: ghép cặp ràng buộc chồng lấn (bao gồm luật tập con, 1-2)
+    const idx = new Map();
+    cons.forEach((c, ci) => c.cells.forEach(x => {
+      let a = idx.get(x); if (!a) idx.set(x, a = []); a.push(ci);
+    }));
+    const done = new Set();
+    for (let a = 0; a < cons.length; a++) {
+      const A = cons[a], setA = new Set(A.cells);
+      for (const x of A.cells) for (const b of idx.get(x)) {
+        if (b <= a) continue;
+        const key = a * cons.length + b;
+        if (done.has(key)) continue;
+        done.add(key);
+        const B = cons[b], setB = new Set(B.cells);
+        const onlyA = A.cells.filter(y => !setB.has(y)), onlyB = B.cells.filter(y => !setA.has(y));
+        if (B.need - A.need === onlyB.length) { onlyB.forEach(y => mines.add(y)); onlyA.forEach(y => safe.add(y)); }
+        if (A.need - B.need === onlyA.length) { onlyA.forEach(y => mines.add(y)); onlyB.forEach(y => safe.add(y)); }
+      }
+    }
+    stage = 'pair';
+    if (!wantProb && found()) return out();
+
+    // Luật 3: đếm mìn toàn cục
+    if (unk > 0) {
+      if (L === 0) { for (let i = 0; i < N; i++) if (k[i] === 0) safe.add(i); }
+      else if (L === unk) { for (let i = 0; i < N; i++) if (k[i] === 0) mines.add(i); }
+    }
+    stage = 'global';
+    if (!wantProb && found()) return out();
+
+    // Luật 4: liệt kê cấu hình frontier theo thành phần liên thông + ghép với số mìn toàn cục
+    const parent = cons.map((_, i) => i);
+    const find = x => { while (parent[x] !== x) x = parent[x] = parent[parent[x]]; return x; };
+    for (const arr of idx.values())
+      for (let t = 1; t < arr.length; t++) {
+        const ra = find(arr[0]), rb = find(arr[t]);
+        if (ra !== rb) parent[ra] = rb;
+      }
+    const groups = new Map();
+    cons.forEach((c, ci) => { const r = find(ci); let gg = groups.get(r); if (!gg) groups.set(r, gg = []); gg.push(c); });
+    const comps = [...groups.values()].map(cl => enumerate(cl, L));
+    const interior = [];
+    for (let i = 0; i < N; i++) if (k[i] === 0 && !idx.has(i)) interior.push(i);
+    const I = interior.length;
+    exact = comps.every(c => !c.aborted);
+    stage = 'enum';
+
+    // Suy luận từ từng thành phần (đúng kể cả khi chưa ghép toàn cục)
+    for (const c of comps) {
+      if (c.aborted) continue;
+      let tot = 0; for (const v of c.dist) tot += v;
+      if (!tot) continue;
+      for (let x = 0; x < c.n; x++) {
+        let mw = 0;
+        for (let kk = 0; kk < c.dist.length; kk++) if (c.per[kk]) mw += c.per[kk][x];
+        if (mw === 0) safe.add(c.order[x]); else if (mw === tot) mines.add(c.order[x]);
+      }
+    }
+
+    if (exact) {
+      const dists = comps.map(c => c.dist);
+      let all = Float64Array.of(1);
+      for (const d of dists) all = conv(all, d);
+      const B = t => binom(I, L - t);
+      let W = 0, Wint = 0, WintSafe = 0;
+      for (let t = 0; t < all.length; t++) {
+        if (!all[t]) continue;
+        const w = all[t] * B(t);
+        W += w; Wint += w * (L - t); WintSafe += w * (I - (L - t));
+      }
+      if (W > 0) {
+        if (wantProb) prob = new Float64Array(N).fill(-1);
+        comps.forEach((c, ci) => {
+          let others = Float64Array.of(1);
+          dists.forEach((d, j) => { if (j !== ci) others = conv(others, d); });
+          const f = new Float64Array(c.dist.length);
+          for (let kk = 0; kk < f.length; kk++) {
+            if (!c.dist[kk]) continue;
+            let s = 0;
+            for (let t = 0; t < others.length; t++) if (others[t]) s += others[t] * B(kk + t);
+            f[kk] = s;
+          }
+          for (let x = 0; x < c.n; x++) {
+            let mw = 0, sw = 0;
+            for (let kk = 0; kk < f.length; kk++) {
+              if (!f[kk]) continue;
+              const pm = c.per[kk][x];
+              mw += pm * f[kk]; sw += (c.dist[kk] - pm) * f[kk];
+            }
+            const cell = c.order[x];
+            if (mw === 0) safe.add(cell); else if (sw === 0) mines.add(cell);
+            if (prob) prob[cell] = mw / W;
+          }
+        });
+        if (I > 0) {
+          if (Wint === 0) interior.forEach(x => safe.add(x));
+          else if (WintSafe === 0) interior.forEach(x => mines.add(x));
+          if (prob) { const p = Wint / W / I; interior.forEach(x => prob[x] = p); }
+        }
+      } else exact = false;
+    }
+
+    // Xác suất ước lượng khi không liệt kê hết được
+    if (wantProb && !prob) {
+      prob = new Float64Array(N).fill(-1);
+      const base = unk ? L / unk : 0;
+      for (let i = 0; i < N; i++) if (k[i] === 0) prob[i] = base;
+      for (const c of cons) {
+        const p = c.need / c.cells.length;
+        for (const x of c.cells) prob[x] = Math.max(prob[x] === base ? 0 : prob[x], p);
+      }
+    }
+    return out();
+  }
+
+  function computeAdj(g, mine) {
+    const adj = new Uint8Array(g.N);
+    for (let i = 0; i < g.N; i++) if (mine[i]) for (const j of g.nb[i]) adj[j]++;
+    return adj;
+  }
+
+  function placeRandom(g, M, zone) {
+    let cand = [];
+    for (let i = 0; i < g.N; i++) if (!zone.has(i)) cand.push(i);
+    if (cand.length < M) { cand = []; for (let i = 0; i < g.N; i++) cand.push(i); }
+    const mine = new Uint8Array(g.N);
+    for (let t = 0; t < M; t++) {
+      const j = t + Math.floor(Math.random() * (cand.length - t));
+      [cand[t], cand[j]] = [cand[j], cand[t]];
+      mine[cand[t]] = 1;
+    }
+    return mine;
+  }
+
+  // Cho bot giải thử từ ô đầu tiên, không được đoán lần nào
+  function simulate(g, mine, adj, M, first) {
+    const { N, nb } = g, k = new Uint8Array(N);
+    let opened = 0;
+    const open = s => {
+      if (k[s] !== 0) return;
+      k[s] = 1; opened++;
+      const q = [s];
+      for (let h = 0; h < q.length; h++) {
+        const x = q[h];
+        if (adj[x]) continue;
+        for (const y of nb[x]) if (k[y] === 0) { k[y] = 1; opened++; q.push(y); }
+      }
+    };
+    open(first);
+    const target = N - M;
+    let steps = 0;
+    while (opened < target) {
+      const r = analyze(g, k, adj, M, false);
+      if (!r.safe.length && !r.mines.length) return { ok: false, k, steps };
+      steps++;
+      for (const m of r.mines) { if (!mine[m]) throw new Error('solver sai: báo mìn ở ô an toàn'); k[m] = 2; }
+      for (const s of r.safe) { if (mine[s]) throw new Error('solver sai: báo an toàn ở ô có mìn'); open(s); }
+    }
+    return { ok: true, k, steps };
+  }
+
+  // Sinh bàn không cần đoán: bot kẹt -> dời mìn ở biên kẹt vào vùng chưa chạm tới, giải lại
+  function* generate(g, M, first) {
+    const { N, nb } = g;
+    const zone = new Set([first, ...nb[first]]);
+    let last = null;
+    for (;;) {
+      const mine = placeRandom(g, M, zone);
+      for (let p = 0; p < 3 * M; p++) {
+        const adj = computeAdj(g, mine);
+        const r = simulate(g, mine, adj, M, first);
+        last = { mine: mine.slice(), adj, ok: r.ok };
+        if (r.ok) return last;
+        const k = r.k, fr = [], free = [];
+        for (let i = 0; i < N; i++) {
+          if (k[i] !== 0) continue;
+          let touch = false;
+          for (const j of nb[i]) if (k[j] === 1) { touch = true; break; }
+          if (touch) { if (mine[i]) fr.push(i); }
+          else if (!mine[i] && !zone.has(i)) free.push(i);
+        }
+        if (!fr.length || !free.length) break;
+        const moves = Math.min(fr.length, free.length, 2);
+        for (let t = 0; t < moves; t++) {
+          const a = fr.splice(Math.floor(Math.random() * fr.length), 1)[0];
+          const b = free.splice(Math.floor(Math.random() * free.length), 1)[0];
+          mine[a] = 0; mine[b] = 1;
+        }
+        yield last;
+      }
+      yield last;
+    }
+  }
+
+  // ---------- Xác suất thắng cuối ván ----------
+  // open[i]=1: ô đã mở. Trả về null nếu chưa phải "cuối ván" (quá nhiều ô/cấu hình chưa rõ).
+  // Ngược lại { p, exact, worlds, unknown, best }:
+  //   p     = xác suất thắng nếu chơi tối ưu từ đây (exact=false: chiến lược greedy, là cận dưới)
+  //   best  = ô nên mở tiếp khi phải đoán (-1 nếu còn ô chắc chắn an toàn)
+  const EG_XMAX = 30, EG_WMAX = 6000, EG_BUDGET = 60000;
+  const popc = x => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; };
+
+  function endgame(g, open, adj, M) {
+    const { N, nb } = g;
+    // 1) Suy luận chắc chắn: mìn (k=2) và ô an toàn (chưa mở)
+    const k = new Uint8Array(N);
+    for (let i = 0; i < N; i++) k[i] = open[i] ? 1 : 0;
+    const safe = new Set();
+    for (let guard = 0; guard < 50; guard++) {
+      const r = analyze(g, k, adj, M, true);
+      if (!r.exact) return null;
+      let ch = false;
+      for (const m of r.mines) if (k[m] !== 2) { k[m] = 2; ch = true; }
+      for (const s of r.safe) if (!safe.has(s)) { safe.add(s); ch = true; }
+      if (!ch) break;
+    }
+    // 2) Biến: ô chưa biết, không chắc mìn, không chắc an toàn
+    const X = [];
+    for (let i = 0; i < N; i++) if (k[i] === 0 && !safe.has(i)) X.push(i);
+    const n = X.length;
+    let known = 0; for (let i = 0; i < N; i++) if (k[i] === 2) known++;
+    const T = M - known;
+    if (n === 0) return { p: 1, exact: true, worlds: 1, unknown: 0, best: -1 };
+    if (n > EG_XMAX) return null;
+    const loc = new Map(X.map((c, j) => [c, j]));
+    const nbMask = X.map(c => { let m = 0; for (const j of nb[c]) if (loc.has(j)) m |= 1 << loc.get(j); return m; });
+    const S = [...safe], sMask = S.map(c => { let m = 0; for (const j of nb[c]) if (loc.has(j)) m |= 1 << loc.get(j); return m; });
+
+    // 3) Liệt kê mọi cấu hình mìn trên X khớp các ô số + tổng số mìn
+    const cons = [];
+    for (let i = 0; i < N; i++) {
+      if (k[i] !== 1) continue;
+      let need = adj[i], cells = [];
+      for (const j of nb[i]) { if (k[j] === 2) need--; else if (loc.has(j)) cells.push(loc.get(j)); }
+      if (cells.length) cons.push({ cells, need });
+    }
+    // Thứ tự: ô có ràng buộc trước, ô "nội địa" sau
+    const deg = new Array(n).fill(0); cons.forEach(c => c.cells.forEach(x => deg[x]++));
+    const order = [...Array(n).keys()].sort((a, b) => (deg[b] > 0) - (deg[a] > 0));
+    const pos = new Array(n); order.forEach((x, d) => pos[x] = d);
+    const cc = order.map(() => []);
+    const need = cons.map(c => c.need), cu = cons.map(c => c.cells.length), cm = cons.map(() => 0);
+    cons.forEach((c, ci) => c.cells.forEach(x => cc[pos[x]].push(ci)));
+    const worlds = []; let overflow = false;
+    (function rec(d, m, w) {
+      if (overflow) return;
+      if (m > T || m + (n - d) < T) return;
+      if (d === n) { if (worlds.length >= EG_WMAX) { overflow = true; return; } worlds.push(w); return; }
+      const x = order[d];
+      for (let v = 0; v <= 1; v++) {
+        let ok = true;
+        for (const ci of cc[d]) { cu[ci]--; cm[ci] += v; }
+        for (const ci of cc[d]) if (cm[ci] > need[ci] || cm[ci] + cu[ci] < need[ci]) { ok = false; break; }
+        if (ok) rec(d + 1, m + v, v ? (w | (1 << x)) : w);
+        for (const ci of cc[d]) { cu[ci]++; cm[ci] -= v; }
+      }
+    })(0, 0, 0);
+    if (overflow || !worlds.length) return null;
+
+    // 4) Expectimax: mở hết ô chắc chắn an toàn (miễn phí), khi phải đoán thì chọn ô tốt nhất
+    const FULL = n === 32 ? -1 : (1 << n) - 1;
+    let nodes = 0, greedy = false;
+    const memo = new Map();
+    const ABORT = {};
+    function split(ws, cellsMask, masks) {      // nhóm cấu hình theo các con số sẽ hiện ra
+      const groups = new Map();
+      for (const w of ws) {
+        let key = '';
+        for (const mk of masks) key += popc(w & mk);
+        let a = groups.get(key); if (!a) groups.set(key, a = []); a.push(w);
+      }
+      return groups;
+    }
+    function V(ws, rev) {
+      if (ws.length === 1) return 1;
+      if (++nodes > EG_BUDGET) throw ABORT;
+      const key = rev + ':' + ws.join(',');
+      const hit = memo.get(key); if (hit !== undefined) return hit;
+      let any = 0; for (const w of ws) any |= w;
+      const freeMask = ~any & ~rev & FULL;
+      let res;
+      if (freeMask) {
+        const masks = []; for (let x = 0; x < n; x++) if (freeMask >>> x & 1) masks.push(nbMask[x]);
+        res = 0;
+        for (const grp of split(ws, freeMask, masks).values()) res += grp.length / ws.length * V(grp, rev | freeMask);
+      } else {
+        const cand = [];
+        for (let x = 0; x < n; x++) {
+          if (rev >>> x & 1) continue;
+          let s = 0; for (const w of ws) if (!(w >>> x & 1)) s++;
+          if (s) cand.push([x, s]);
+        }
+        cand.sort((a, b) => b[1] - a[1]);
+        res = 0;
+        for (const [x, s] of greedy ? cand.slice(0, 1) : cand) {
+          const ps = s / ws.length;
+          if (ps <= res) break;                       // cận trên: không thể tốt hơn ps
+          const sub = ws.filter(w => !(w >>> x & 1));
+          const v = ps * V(sub, rev);
+          if (v > res) res = v;
+        }
+      }
+      memo.set(key, res);
+      return res;
+    }
+    // Gốc: ô chắc an toàn ngoài X (S) cũng lộ số miễn phí
+    function root() {
+      let best = -1, p;
+      const groups = S.length ? [...split(worlds, 0, sMask).values()] : [worlds];
+      if (S.length) { p = 0; for (const grp of groups) p += grp.length / worlds.length * V(grp, 0); }
+      else {
+        // Phải đoán ngay: tìm ô tốt nhất ở gốc để bot/gợi ý dùng
+        let any = 0; for (const w of worlds) any |= w;
+        if (~any & FULL) return { p: V(worlds, 0), best: -1 };
+        p = 0;
+        const cand = [];
+        for (let x = 0; x < n; x++) { let s = 0; for (const w of worlds) if (!(w >>> x & 1)) s++; if (s) cand.push([x, s]); }
+        cand.sort((a, b) => b[1] - a[1]);
+        for (const [x, s] of greedy ? cand.slice(0, 1) : cand) {
+          const ps = s / worlds.length;
+          if (ps <= p) break;
+          const v = worlds.length === 1 ? 1 : ps * V(worlds.filter(w => !(w >>> x & 1)), 0);
+          if (v > p) { p = v; best = X[x]; }
+        }
+      }
+      return { p, best };
+    }
+    let out;
+    try { out = root(); }
+    catch (e) {
+      if (e !== ABORT) throw e;
+      greedy = true; nodes = 0; memo.clear();
+      try { out = root(); } catch (e2) { if (e2 !== ABORT) throw e2; return null; }
+    }
+    return { p: out.p, exact: !greedy, worlds: worlds.length, unknown: n, best: out.best };
+  }
+
+  return { geom, analyze, computeAdj, placeRandom, simulate, generate, endgame };
+})();
+// ==== SOLVER END ====
+
+
+(() => {
+  // ---------- Cấu hình ----------
+  // Bàn co giãn theo màn hình: mỗi mức có cỡ ô mục tiêu (px CSS) + mật độ mìn.
+  // Một kích thước bàn chung cho cả 2 hướng -> xoay chỉ lật bàn, kỷ lục 1 bảng/mức.
+  // Trên Tab A 8" (213 dpi, 1 px CSS ≈ 0,18 mm): Dễ ~9,7 mm, Vừa ~7,2 mm, Khó ~5,9 mm.
+  const LEVELS = {
+    easy:   { cs: 54, d: 0.125, name: 'Dễ'  },   // mật độ ~ Dễ chuẩn (10/81)
+    medium: { cs: 40, d: 0.160, name: 'Vừa' },   // ~ Vừa chuẩn (40/256)
+    hard:   { cs: 33, d: 0.206, name: 'Khó' },   // ~ Khó chuẩn (99/480); ô +10% cho dễ chạm
+    expert: { cs: 33, d: 0.25,  name: 'Chuyên gia', noNG: true }   // luôn là bàn ngẫu nhiên, không có 🧩
+  };
+  const HID = 0, OPEN = 1, FLAG = 2;
+  const LONG_PRESS_MS = 380, MOVE_TOL = 10, GAP = 2;
+  const GEN_BUDGET_MS = 5000, BOT_DELAY = 140, BOT_GUESS_DELAY = 650;
+
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+
+  // ---------- Trạng thái ----------
+  let level = LEVELS[store.get('ms-level', 'easy')] ? store.get('ms-level', 'easy') : 'easy';
+  let noGuess = store.get('ms-noguess', '1') === '1';
+  const ngActive = () => noGuess && !LEVELS[level].noNG;   // Chuyên gia: bỏ hẳn cơ chế không cần đoán
+  let mode = 'dig', big = false, curCs = 32;
+  let g, R, C, M, N, mine, adj, st, els = [];
+  let placed, opened, flags, over, timerId;
+  let clockAcc = 0, clockRun = 0, lastTick = 0, paused = false;
+  let generating = false, genToken = 0, guaranteed = false;
+  let botOn = false, botTimer = null, botUsed = false, botGuesses = 0;
+
+  // ---------- Khởi tạo ván ----------
+  function newGame() {
+    stopBot();
+    genToken++; generating = false;
+    $('board').textContent = '';           // bỏ bàn cũ trước khi đo vùng trống
+    const d = dimsFor(level);
+    R = d.R; C = d.C; M = d.M; N = R * C;
+    g = Solver.geom(R, C);
+    mine = new Uint8Array(N); adj = new Uint8Array(N); st = new Uint8Array(N);
+    placed = false; opened = 0; flags = 0; over = false; guaranteed = false;
+    mode = 'dig'; renderMode();            // ván mới luôn bắt đầu ở chế độ Đào
+    botUsed = false; botGuesses = 0;
+    stopTimer(); clockAcc = 0; clockRun = 0; $('time').textContent = '000';
+    paused = false; $('board').classList.remove('hidden'); $('pauseOv').classList.remove('show');
+    clearTimeout(wpT); lastWP = null; $('winp').classList.remove('show');
+    buildBoard(); updateCounter(); setFace('🙂'); hideOverlay(); layout(); idleHint();
+  }
+
+  // Vùng bàn (đã trừ lề) của cửa sổ W×H theo bố cục CSS: thanh 1 hàng (ngang rộng) / 2 hàng / điện thoại
+  function areaFor(W, H) {
+    if (W > H && W >= 860) return [W - 16, H - 71];
+    if (W >= 560) return [W - 16, H - 144];
+    return [W - 16, H - 230];
+  }
+
+  // Một bàn chung cho cả hai hướng: nhiều ô nhất mà ô vẫn >= cỡ mục tiêu ở cả ngang lẫn dọc
+  const isPhone = () => Math.min(window.innerWidth, window.innerHeight) < 500;
+
+  function dimsFor(lv) {
+    const L = LEVELS[lv], main = $('main');
+    const cur = [Math.max(200, main.clientWidth - 16), Math.max(200, main.clientHeight - 16)];
+    if (isPhone()) {
+      // Màn ngang của điện thoại quá thấp cho một bàn chung: luôn tính cho hướng dọc
+      const land = cur[0] > cur[1];
+      const [pw, ph] = land ? areaFor(window.innerHeight, window.innerWidth) : cur;
+      const c = Math.max(6, Math.floor((pw + GAP) / (L.cs + GAP)));
+      const r = Math.max(6, Math.floor((ph + GAP) / (L.cs + GAP)));
+      const m = Math.min(r * c - 10, Math.max(1, Math.round(L.d * r * c)));
+      return land ? { R: c, C: r, M: m } : { R: r, C: c, M: m };
+    }
+    const oth = areaFor(window.innerHeight, window.innerWidth);   // vùng bàn khi xoay máy
+    const f = (w, h, c, r) => Math.min((w - (c - 1) * GAP) / c, (h - (r - 1) * GAP) / r);
+    const curLand = cur[0] >= cur[1], othLand = oth[0] >= oth[1];
+    let best = null;
+    for (let lg = 6; lg <= 80; lg++) for (let sm = 6; sm <= lg; sm++) {
+      const a = curLand ? f(cur[0], cur[1], lg, sm) : f(cur[0], cur[1], sm, lg);
+      const b = othLand ? f(oth[0], oth[1], lg, sm) : f(oth[0], oth[1], sm, lg);
+      const m = Math.min(a, b), n = lg * sm;
+      if (m >= L.cs && (!best || n > best.n || (n === best.n && m > best.m))) best = { n, lg, sm, m };
+    }
+    let r, c;
+    if (best) { if (curLand) { c = best.lg; r = best.sm; } else { c = best.sm; r = best.lg; } }
+    else {   // màn quá nhỏ cho bàn chung: chỉ phủ kín hướng hiện tại
+      c = Math.max(6, Math.floor((cur[0] + GAP) / (L.cs + GAP)));
+      r = Math.max(6, Math.floor((cur[1] + GAP) / (L.cs + GAP)));
+    }
+    const m = Math.min(r * c - 10, Math.max(1, Math.round(L.d * r * c)));
+    return { R: r, C: c, M: m };
+  }
+  const sizeKey = (r, c) => `${Math.max(r, c)}x${Math.min(r, c)}`;
+  const sizeLabel = (r, c, m) => `${Math.max(r, c)}×${Math.min(r, c)} · ${m} mìn`;
+
+  function buildBoard() {
+    const b = $('board');
+    b.textContent = '';
+    b.style.setProperty('--cols', C);
+    els = new Array(N);
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < N; i++) {
+      const d = document.createElement('div');
+      d.className = 'cell'; d.dataset.i = i;
+      els[i] = d; frag.appendChild(d);
+    }
+    b.appendChild(frag);
+  }
+
+  // Ghi nhận bố trí mìn và bắt đầu tính giờ
+  function commit(m, a, ok) {
+    mine = m; adj = a; placed = true; guaranteed = ok;
+    clockAcc = 0; clockRun = lastTick = performance.now();
+    timerId = setInterval(tick, 250);
+  }
+
+  // Lần chạm đầu: sinh bàn (no-guess thì chạy generator theo lát thời gian để UI không đứng)
+  function firstReveal(i) {
+    if (!ngActive()) {
+      const zone = new Set([i, ...g.nb[i]]);
+      const m = Solver.placeRandom(g, M, zone);
+      commit(m, Solver.computeAdj(g, m), false);
+      reveal(i);
+      return;
+    }
+    generating = true;
+    const token = genToken, it = Solver.generate(g, M, i), t0 = performance.now();
+    let last = null;
+    setFace('🤔'); setHint('🧩 Đang tạo bàn không cần đoán…');
+    const finish = res => {
+      generating = false;
+      if (!over) setFace('🙂');
+      commit(res.mine, res.adj, res.ok);
+      setHint(res.ok
+        ? `🧩 Bàn đã được bot kiểm tra: giải được <b>không cần đoán</b>`
+        : '⚠️ Không tạo kịp bàn không-đoán, bàn này có thể phải đoán');
+      reveal(i);
+    };
+    const step = () => {
+      if (token !== genToken) return;
+      const s0 = performance.now();
+      try {
+        while (performance.now() - s0 < 25) {
+          const r = it.next();
+          if (r.done) { finish(r.value); return; }
+          last = r.value;
+          if (performance.now() - t0 > GEN_BUDGET_MS) { finish(last); return; }
+        }
+      } catch (e) {
+        const m = Solver.placeRandom(g, M, new Set([i, ...g.nb[i]]));
+        finish({ mine: m, adj: Solver.computeAdj(g, m), ok: false });
+        return;
+      }
+      setTimeout(step, 0);
+    };
+    step();
+  }
+
+  // ---------- Luật chơi ----------
+  function reveal(i) {
+    if (over || generating || st[i] !== HID) return;
+    if (!placed) { firstReveal(i); return; }
+    if (mine[i]) { lose(i); return; }
+    const q = [i];
+    st[i] = OPEN; opened++; paint(i);
+    for (let h = 0; h < q.length; h++) {
+      const cur = q[h];
+      if (adj[cur]) continue;
+      for (const nb of g.nb[cur]) {
+        if (st[nb] === HID && !mine[nb]) {
+          st[nb] = OPEN; opened++; paint(nb); q.push(nb);
+        }
+      }
+    }
+    if (opened === N - M) win();
+    updateWinProb();
+  }
+
+  // ---------- Xác suất thắng: hiện khi còn < 20 ô an toàn chưa mở ----------
+  const EG_SAFE = 20;
+  let wpT = null, lastWP = null;
+  function updateWinProb() {
+    clearTimeout(wpT);
+    const el = $('winp'), safeLeft = N - M - opened;
+    if (!placed || over || generating || safeLeft <= 0) { el.classList.remove('show'); lastWP = null; return; }
+    if (safeLeft >= EG_SAFE) {
+      // Đầu/giữa ván: xác suất một ô chưa mở bất kỳ là mìn = mìn còn lại / ô chưa mở (theo góc nhìn người chơi)
+      let unopened = 0;
+      for (let i = 0; i < N; i++) if (st[i] === HID) unopened++;
+      const minesLeft = Math.max(0, M - flags);
+      if (!unopened) { el.classList.remove('show'); lastWP = null; return; }
+      const p = Math.min(1, minesLeft / unopened), pct = p * 100;
+      lastWP = { kind: 'density', p, minesLeft, unopened, safeLeft };
+      el.innerHTML = `🎲 ${pct.toFixed(1)}%<small>mìn</small>`;
+      el.className = 'winp show dens';
+      return;
+    }
+    wpT = setTimeout(() => {                 // tính sau khi bàn đã vẽ xong nước vừa đi
+      if (over) return;
+      const open = new Uint8Array(N);
+      for (let i = 0; i < N; i++) open[i] = st[i] === OPEN ? 1 : 0;
+      let r = null;
+      try { r = Solver.endgame(g, open, adj, M); } catch (e) { r = null; }
+      if (!r || over) { el.classList.remove('show'); lastWP = null; return; }
+      lastWP = Object.assign({ kind: 'win', safeLeft }, r);
+      const pct = r.p * 100;
+      const txt = r.p >= 1 - 1e-9 ? '100' : pct < 10 ? pct.toFixed(1) : String(Math.floor(pct));
+      el.innerHTML = `🎯 ${r.exact ? '' : '≥'}${txt}%<small>thắng</small>`;
+      el.className = 'winp show ' + (r.p >= 1 - 1e-9 ? 'ok' : pct >= 50 ? 'mid' : 'low');
+    }, 30);
+  }
+  function explainWinProb() {
+    const w = lastWP; if (!w) return;
+    if (w.kind === 'density') {
+      setHint(`🎲 <b>${w.minesLeft}</b> mìn ÷ <b>${w.unopened}</b> ô chưa mở = <b>${(w.p * 100).toFixed(1)}%</b> nếu chạm bừa 1 ô.`);
+      return;
+    }
+    setHint(w.p >= 1 - 1e-9
+      ? `🎯 Còn ${w.safeLeft} ô an toàn và <b>không cần đoán</b> nữa: suy luận đúng là thắng chắc.`
+      : `🎯 Xác suất thắng nếu <b>chơi tối ưu</b> từ đây: còn ${w.safeLeft} ô an toàn, ${w.worlds} cách đặt mìn còn khả dĩ` +
+        (w.exact ? '.' : ' (cận dưới: chiến lược chọn ô ít rủi ro nhất).'));
+  }
+
+  function chord(i) {
+    if (over || st[i] !== OPEN || !adj[i]) return;
+    const nbs = g.nb[i];
+    let f = 0;
+    for (const nb of nbs) if (st[nb] === FLAG) f++;
+    if (f === adj[i]) {
+      let any = false;
+      for (const nb of nbs) if (st[nb] === HID) { any = true; reveal(nb); }
+      if (any) buzz(10);
+    } else {
+      for (const nb of nbs) if (st[nb] === HID) {
+        els[nb].classList.add('press');
+        setTimeout(() => els[nb] && els[nb].classList.remove('press'), 160);
+      }
+    }
+  }
+
+  function toggleFlag(i) {
+    if (over || generating) return;
+    if (st[i] === HID) { st[i] = FLAG; flags++; }
+    else if (st[i] === FLAG) { st[i] = HID; flags--; }
+    else return;
+    paint(i); updateCounter(); buzz(25);
+  }
+
+  function lose(hit) {
+    over = true; stopTimer(); setFace('😵'); buzz([60, 40, 140]); updateWinProb();
+    for (let k = 0; k < N; k++) {
+      if (mine[k] && st[k] !== FLAG) {
+        els[k].className = 'cell open f' + (k === hit ? ' boom' : '');
+        els[k].textContent = '💣';
+      } else if (!mine[k] && st[k] === FLAG) {
+        els[k].className = 'cell open wrong f';
+        els[k].textContent = '❌';
+      }
+    }
+    setTimeout(() => showOverlay(false), 650);
+  }
+
+  function win() {
+    over = true; stopTimer(); setFace('😎'); buzz([30, 50, 30]); updateWinProb();
+    for (let k = 0; k < N; k++) if (mine[k] && st[k] !== FLAG) { st[k] = FLAG; paint(k); }
+    flags = M; updateCounter();
+    const t = elapsed();
+    let rec = null;
+    if (!botUsed) rec = addRecord(level, t);
+    setTimeout(() => showOverlay(true, t, rec), 350);
+  }
+
+  // ---------- Kỷ lục: top 5 mỗi mức, lưu localStorage ----------
+  const REC_KEY = 'ms-records-v2', REC_TOP = 5;
+  const storageOK = (() => {
+    try { localStorage.setItem('__ms_t', '1'); localStorage.removeItem('__ms_t'); return true; }
+    catch (e) { return false; }
+  })();
+  let lastRec = null;
+
+  function loadRecords() {
+    try { return JSON.parse(store.get(REC_KEY, '{}')) || {}; } catch (e) { return {}; }
+  }
+
+  function addRecord(lv, t) {
+    const rec = loadRecords(), key = lv + '|' + sizeKey(R, C);
+    const entry = { t: Math.round(t * 10) / 10, d: Date.now(), ng: ngActive(), m: M };
+    const arr = Array.isArray(rec[key]) ? rec[key] : [];
+    arr.push(entry);
+    arr.sort((a, b) => a.t - b.t || a.d - b.d);
+    rec[key] = arr.slice(0, REC_TOP);
+    const rank = rec[key].indexOf(entry);
+    store.set(REC_KEY, JSON.stringify(rec));
+    lastRec = rank >= 0 ? { key, d: entry.d } : null;
+    return { rank, best: rec[key][0].t };
+  }
+
+  function showRecords(lv) {
+    const rec = loadRecords();
+    for (const b of $('recTabs').children) b.classList.toggle('on', b.dataset.level === lv);
+    const dm = lv === level && R ? { R, C, M } : dimsFor(lv);
+    const key = lv + '|' + sizeKey(dm.R, dm.C);
+    const arr = Array.isArray(rec[key]) ? rec[key] : [];
+    $('recSub').textContent = 'Bàn ' + sizeLabel(dm.R, dm.C, dm.M);
+    const medal = ['🥇', '🥈', '🥉', '4', '5'];
+    $('recList').innerHTML = arr.length ? arr.map((e, i) => {
+      const day = e.d ? new Date(e.d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—';
+      const isNew = lastRec && lastRec.key === key && lastRec.d === e.d;
+      return `<li class="${isNew ? 'new' : ''}"><span class="rk">${medal[i]}</span><b>${fmt(e.t)}</b>` +
+        `<span>${day}</span><span style="margin-left:auto">${e.ng ? '🧩' : ''}</span></li>`;
+    }).join('') : '<li class="empty">Chưa có kỷ lục ở mức này</li>';
+    $('recStore').innerHTML = storageOK
+      ? (location.hash === '#app' ? '✓ Kỷ lục lưu trong ứng dụng trên máy này.'
+         : `✓ Kỷ lục lưu trên trình duyệt này (${location.protocol === 'file:' || location.protocol === 'content:' ? 'chế độ mở file: có thể mất khi đóng tab' : location.host || 'cục bộ'}).`) +
+        ' 🧩 = bàn không cần đoán. Ván có bot không được tính.'
+      : '⚠️ Trình duyệt đang chặn lưu trữ ở chế độ này nên kỷ lục <b>không được lưu</b>. Hãy dùng bản cài đặt (PWA) hoặc mở qua http.';
+    $('recOv').classList.add('show');
+  }
+
+  // ---------- Bot ----------
+  // Bot chỉ nhìn những gì người chơi thấy: ô đã mở và số trên đó. Cờ của người chơi bị bỏ qua.
+  function botStep() {
+    botTimer = null;
+    if (!botOn) return;
+    if (over) { stopBot(); return; }
+    if (generating) { botTimer = setTimeout(botStep, BOT_DELAY); return; }
+    botUsed = true;
+    clearMarks();
+
+    if (!placed) {
+      const c = ((R / 2) | 0) * C + ((C / 2) | 0);
+      setHint('🤖 Mở ô giữa bàn (lần đầu luôn an toàn)');
+      mark(c, 'hl'); reveal(c);
+      return schedule(BOT_DELAY * 3);
+    }
+
+    const k = new Uint8Array(N);
+    for (let i = 0; i < N; i++) k[i] = st[i] === OPEN ? 1 : 0;
+    let safe = [], stage = '';
+    for (let guard = 0; guard < N; guard++) {
+      const r = Solver.analyze(g, k, adj, M, false);
+      stage = r.stage;
+      for (const m of r.mines) k[m] = 2;
+      if (r.safe.length) { safe = r.safe; break; }
+      if (!r.mines.length) break;
+    }
+
+    // Cắm cờ những ô đã chứng minh là mìn
+    let nm = 0;
+    for (let i = 0; i < N; i++) {
+      if (k[i] === 2 && st[i] === HID) { st[i] = FLAG; flags++; paint(i); nm++; }
+    }
+    updateCounter();
+
+    const STAGE = { local: 'suy luận cục bộ', pair: 'ghép cặp ràng buộc', global: 'đếm mìn toàn bàn', enum: 'liệt kê cấu hình' };
+    if (safe.length) {
+      for (const s of safe) {
+        if (st[s] === FLAG) { st[s] = HID; flags--; paint(s); }
+        reveal(s);
+        mark(s, 'hl');
+        if (over) break;
+      }
+      updateCounter();
+      setHint(`🤖 <b>${STAGE[stage] || stage}</b>: ${safe.length} ô an toàn${nm ? `, cắm ${nm} cờ` : ''}`);
+      return schedule(BOT_DELAY);
+    }
+
+    // Kẹt: chọn ô có xác suất mìn thấp nhất
+    const r = Solver.analyze(g, k, adj, M, true);
+    let best = -1, bp = 2;
+    for (let i = 0; i < N; i++) {
+      if (k[i] !== 0) continue;
+      const p = r.prob ? r.prob[i] : 0.5;
+      if (p < bp - 1e-12) { bp = p; best = i; }
+    }
+    if (best < 0) { stopBot(); return; }
+    botGuesses++;
+    if (st[best] === FLAG) { st[best] = HID; flags--; paint(best); updateCounter(); }
+    setHint(`🤖 Hết suy luận → <b>đoán</b> hàng ${((best / C) | 0) + 1}, cột ${best % C + 1} · P(mìn) ≈ <b>${(bp * 100).toFixed(1)}%</b>${r.exact ? '' : ' (ước lượng)'}`);
+    mark(best, 'guess');
+    botTimer = setTimeout(() => {
+      botTimer = null;
+      if (!botOn || over) return;
+      reveal(best);
+      schedule(BOT_DELAY * 2);
+    }, BOT_GUESS_DELAY);
+  }
+
+  const marked = new Set();
+  function mark(i, cls) { els[i].classList.add(cls); marked.add(i); }
+  function clearMarks() { for (const i of marked) els[i] && els[i].classList.remove('hl', 'guess'); marked.clear(); }
+  function schedule(ms) { if (botOn && !over) botTimer = setTimeout(botStep, ms); else if (over) stopBot(); }
+
+  function startBot() {
+    if (over) newGame();
+    botOn = true; $('bot').classList.add('on'); $('bot').textContent = '⏸';
+    botStep();
+  }
+  function stopBot() {
+    botOn = false;
+    if (botTimer) clearTimeout(botTimer);
+    botTimer = null;
+    $('bot').classList.remove('on'); $('bot').textContent = '🤖';
+    clearMarks();
+    clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.remove('show'), 2500);
+  }
+
+  // ---------- Hiển thị ----------
+  function paint(i) {
+    const e = els[i], s = st[i];
+    if (s === HID) { e.className = 'cell'; e.textContent = ''; }
+    else if (s === FLAG) { e.className = 'cell f'; e.textContent = '🚩'; }
+    else { e.className = 'cell open' + (adj[i] ? ' n' + adj[i] : ''); e.textContent = adj[i] || ''; }
+    if (marked.has(i)) marked.delete(i);
+  }
+  function updateCounter() {
+    const v = M - flags;
+    $('mines').textContent = (v < 0 ? '-' : '') + String(Math.abs(v)).padStart(v < 0 ? 2 : 3, '0');
+    updateWinProb();                       // 🎲 đổi theo số cờ đã cắm
+  }
+  // Đồng hồ chỉ đếm thời gian thực sự chơi: dừng khi app vào nền, máy ngủ hoặc người chơi tạm dừng
+  function elapsed() { return (clockAcc + (clockRun ? performance.now() - clockRun : 0)) / 1000; }
+  function clockPause() { if (clockRun) { clockAcc += performance.now() - clockRun; clockRun = 0; } }
+  function clockResume() { if (!clockRun) clockRun = lastTick = performance.now(); }
+
+  function pauseGame() {
+    if (!placed || over || generating || paused) return;
+    paused = true; clockPause(); stopBot(); clearPress();
+    $('board').classList.add('hidden'); $('pauseOv').classList.add('show'); setFace('😴');
+    tick();
+  }
+  function resumeGame() {
+    if (!paused) return;
+    paused = false;
+    $('board').classList.remove('hidden'); $('pauseOv').classList.remove('show'); setFace('🙂');
+    clockResume();
+  }
+  window.dominPause = pauseGame;          // vỏ APK gọi khi Activity onPause (tắt màn hình, về Home)
+
+  function tick() {
+    const now = performance.now();
+    // JS bị treo (máy ngủ) rồi chạy lại: bỏ khoảng hở khỏi đồng hồ và tạm dừng
+    if (clockRun && now - lastTick > 2500) { clockRun += now - lastTick - 250; pauseGame(); }
+    lastTick = now;
+    const s = Math.min(999, Math.floor(elapsed()));
+    $('time').textContent = String(s).padStart(3, '0');
+  }
+  function stopTimer() { if (timerId) clearInterval(timerId); timerId = null; }
+  function setFace(f) { $('face').textContent = f; }
+  let hintT = null;
+  function setHint(h) {
+    const el = $('hint');
+    el.innerHTML = '<span>' + h + '</span>';
+    el.classList.add('show');
+    clearTimeout(hintT);
+    hintT = setTimeout(() => { if (!botOn && !generating) el.classList.remove('show'); }, 3500);
+  }
+  const fmt = t => t >= 60 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : `${t.toFixed(1)} giây`;
+
+  function showOverlay(isWin, t, rec) {
+    $('ovIcon').textContent = isWin ? (botUsed ? '🤖' : '🎉') : '💥';
+    $('ovTitle').textContent = isWin ? (botUsed ? 'Bot thắng!' : 'Thắng rồi!') : (botUsed ? 'Bot trúng mìn!' : 'Trúng mìn!');
+    $('ovMsg').innerHTML = isWin
+      ? `Mức <b>${LEVELS[level].name}</b> (${sizeLabel(R, C, M)})<br>Thời gian <b>${fmt(t)}</b>`
+      : `Đã mở ${opened}/${N - M} ô an toàn.`;
+    let extra = '';
+    if (botUsed) extra = `Bot đã đoán <b>${botGuesses}</b> lần` + (guaranteed ? ' · bàn không cần đoán' : '');
+    else if (isWin && rec) {
+      extra = rec.rank === 0 ? '🏆 Kỷ lục mới!'
+        : rec.rank > 0 ? `Hạng <b>#${rec.rank + 1}</b> trong top ${REC_TOP} · kỷ lục: <b>${fmt(rec.best)}</b>`
+        : `Kỷ lục: <b>${fmt(rec.best)}</b>`;
+      if (!storageOK) extra += '<br>⚠️ Trình duyệt không cho lưu kỷ lục';
+    }
+    $('ovBest').innerHTML = extra;
+    $('overlay').classList.add('show');
+  }
+  function hideOverlay() { $('overlay').classList.remove('show'); }
+
+  // Kích thước ô lớn nhất vừa vùng bàn cho lưới r x c
+  function fit(r, c) {
+    const main = $('main');
+    const w = main.clientWidth - 16, h = main.clientHeight - 16;
+    return Math.min((w - (c - 1) * GAP) / c, (h - (r - 1) * GAP) / r);
+  }
+
+  function layout() {
+    let cs = Math.floor(fit(R, C));
+    cs = Math.min(cs, 64);
+    cs = Math.max(cs, big ? 40 : 21);   // 🔍: ~7 mm trên tablet 8", kéo một ngón để di chuyển bàn
+    curCs = cs;
+    document.documentElement.style.setProperty('--cs', cs + 'px');
+  }
+
+  // Xoay máy giữa ván: chuyển vị bàn (giữ nguyên ván, kề cận không đổi)
+  function transpose() {
+    const nR = C, nC = R;
+    const T = a => {
+      const o = new a.constructor(N);
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) o[c * nC + r] = a[r * C + c];
+      return o;
+    };
+    clearMarks();
+    mine = T(mine); adj = T(adj); st = T(st);
+    R = nR; C = nC; g = Solver.geom(R, C);
+    buildBoard();
+    for (let i = 0; i < N; i++) paint(i);
+    if (botOn && botTimer) { clearTimeout(botTimer); botTimer = null; schedule(BOT_DELAY); }
+  }
+
+  function onResize() {
+    if (!R) return;
+    if (!placed && !generating) {
+      // Chưa chạm ô nào: bàn chung chỉ cần lật; nếu cửa sổ đổi cỡ thật (máy tính) thì dựng lại
+      const d = dimsFor(level);
+      if (d.R === C && d.C === R && d.R !== d.C) transpose();
+      else if (d.R !== R || d.C !== C) { newGame(); return; }
+    } else if (!over && !generating && !press && fit(C, R) > fit(R, C) + 0.5) transpose();
+    layout();
+  }
+
+  function idleHint() {
+    if (botOn || generating) return;
+    const base = mode === 'dig'
+      ? 'Chạm: mở · Giữ: cắm cờ · Chạm số: mở nhanh'
+      : 'Chạm: cắm/gỡ cờ · Giữ: mở · Chạm số: mở nhanh';
+    setHint(`<b>${LEVELS[level].name}</b> · bàn ${sizeLabel(R, C, M)} · 🧩 ${LEVELS[level].noNG ? 'không áp dụng' : noGuess ? '<b>không cần đoán</b>' : 'tắt'}<br>` + base);
+  }
+
+  // ---------- Xử lý cảm ứng / chuột ----------
+  function primary(i) {
+    if (over) return;
+    if (st[i] === OPEN) return chord(i);
+    if (mode === 'dig') reveal(i); else toggleFlag(i);
+  }
+  function secondary(i) {
+    if (over) return;
+    if (st[i] === OPEN) return chord(i);
+    if (mode === 'dig') toggleFlag(i); else reveal(i);
+  }
+
+  const board = $('board'), mainEl = $('main');
+  let press = null;
+  const PAN_TOL = 10;            // kéo quá mức này (px) khi bàn cuộn được -> di chuyển bàn
+  const SLIDE_TOL = 26;          // bàn không cuộn: trượt quá mức này mới hủy cú chạm
+
+  // Xác định ô theo tọa độ: chạm vào khe giữa các ô vẫn tính cho ô gần nhất
+  function cellAt(x, y) {
+    if (!R) return -1;
+    const rc = board.getBoundingClientRect(), step = curCs + GAP;
+    const lx = x - rc.left, ly = y - rc.top;
+    if (lx < -step / 2 || ly < -step / 2 || lx > rc.width + step / 2 || ly > rc.height + step / 2) return -1;
+    const c = Math.min(C - 1, Math.max(0, Math.floor((lx + GAP / 2) / step)));
+    const r = Math.min(R - 1, Math.max(0, Math.floor((ly + GAP / 2) / step)));
+    return r * C + c;
+  }
+  const scrollable = () => mainEl.scrollWidth > mainEl.clientWidth + 1 || mainEl.scrollHeight > mainEl.clientHeight + 1;
+
+  function unmarkPress(p) {
+    if (!p) return;
+    clearTimeout(p.timer); p.timer = null;
+    if (p.i >= 0 && els[p.i]) els[p.i].classList.remove('press');
+  }
+  function clearPress() {
+    unmarkPress(press);
+    press = null;
+    if (!over && !generating) setFace('🙂');
+  }
+
+  mainEl.addEventListener('contextmenu', e => e.preventDefault());
+
+  mainEl.addEventListener('pointerdown', e => {
+    if (press && press.id !== e.pointerId) { press.dead = true; unmarkPress(press); return; } // ngón thứ 2: bỏ
+    const i = cellAt(e.clientX, e.clientY);
+    if (e.pointerType === 'mouse' && e.button !== 0) {
+      if (i < 0 || over || generating) return;
+      if (e.button === 2) secondary(i);
+      else if (e.button === 1) { e.preventDefault(); chord(i); }
+      return;
+    }
+    try { mainEl.setPointerCapture(e.pointerId); } catch (err) {}
+    clearPress();
+    press = { i, id: e.pointerId, x: e.clientX, y: e.clientY, sl: mainEl.scrollLeft, st: mainEl.scrollTop,
+              panning: false, dead: false, fired: false, timer: null };
+    if (i < 0 || over || generating) { press.dead = true; return; }
+    if (st[i] !== OPEN) els[i].classList.add('press');
+    setFace('😮');
+    const p = press;
+    p.timer = setTimeout(() => {
+      if (press !== p || p.dead || p.panning) return;
+      p.fired = true;
+      els[i].classList.remove('press');
+      secondary(i);
+      if (!over && !generating) setFace('🙂');
+    }, LONG_PRESS_MS);
+  });
+
+  mainEl.addEventListener('pointermove', e => {
+    const p = press;
+    if (!p || e.pointerId !== p.id) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y, d = Math.hypot(dx, dy);
+    if (!p.panning && d > PAN_TOL && scrollable()) {
+      p.panning = true; unmarkPress(p);           // chuyển sang kéo bàn
+    } else if (!p.panning && !p.dead && d > Math.max(SLIDE_TOL, curCs * 0.9)) {
+      p.dead = true; unmarkPress(p);              // trượt quá xa: hủy, tránh mở nhầm
+    }
+    if (p.panning) { mainEl.scrollLeft = p.sl - dx; mainEl.scrollTop = p.st - dy; }
+  });
+
+  mainEl.addEventListener('pointerup', e => {
+    const p = press;
+    if (!p || e.pointerId !== p.id) return;
+    clearPress();
+    if (!p.panning && !p.dead && !p.fired && p.i >= 0) primary(p.i);
+  });
+
+  mainEl.addEventListener('pointercancel', e => { if (press && e.pointerId === press.id) clearPress(); });
+  mainEl.addEventListener('wheel', () => { if (press) clearPress(); }, { passive: true });
+
+  // ---------- Điều khiển ----------
+  $('face').addEventListener('click', newGame);
+  $('again').addEventListener('click', newGame);
+  $('view').addEventListener('click', hideOverlay);
+  $('overlay').addEventListener('click', e => { if (e.target.id === 'overlay') hideOverlay(); });
+
+  $('levelSel').addEventListener('change', e => {
+    level = e.target.value; store.set('ms-level', level);
+    e.target.blur();
+    renderNG();
+    newGame();
+  });
+
+  function renderMode() {
+    const f = mode === 'flag', b = $('modeBtn');
+    b.classList.toggle('flag', f);
+    b.setAttribute('aria-pressed', f ? 'true' : 'false');
+    $('modeIcon').textContent = f ? '🚩' : '⛏️';
+    $('modeLbl').textContent = f ? 'Cắm cờ' : 'Đào';
+  }
+  function setMode(m) { mode = m; renderMode(); idleHint(); }
+  $('modeBtn').addEventListener('click', () => { setMode(mode === 'dig' ? 'flag' : 'dig'); buzz(15); });
+
+  $('zoom').addEventListener('click', () => {
+    big = !big; $('zoom').classList.toggle('on', big); layout();
+  });
+
+  function renderNG() {
+    const off = !!LEVELS[level].noNG, b = $('ng');
+    b.setAttribute('aria-disabled', off ? 'true' : 'false');
+    b.classList.toggle('on', noGuess && !off);
+    b.classList.toggle('na', off);
+    b.title = off ? 'Mức Chuyên gia luôn là bàn ngẫu nhiên (có thể phải đoán)' : 'Bàn không cần đoán';
+  }
+  $('ng').addEventListener('click', () => {
+    if (LEVELS[level].noNG) { setHint('🧩 Mức <b>Chuyên gia</b> luôn là bàn ngẫu nhiên: có thể phải đoán.'); return; }
+    noGuess = !noGuess; store.set('ms-noguess', noGuess ? '1' : '0');
+    $('ng').classList.toggle('on', noGuess);
+    newGame();
+  });
+
+  $('bot').addEventListener('click', () => { botOn ? stopBot() : startBot(); });
+
+  // Cài đặt: nút bot mặc định ẩn
+  let showBot = store.get('ms-showbot', '0') === '1';
+  function applyBotOpt() {
+    document.body.classList.toggle('nobot', !showBot);
+    $('optBot').checked = showBot;
+    if (!showBot && botOn) stopBot();
+    if (R) layout();
+  }
+  $('setBtn').addEventListener('click', () => { $('optBot').checked = showBot; $('setOv').classList.add('show'); });
+  $('optBot').addEventListener('change', () => { showBot = $('optBot').checked; store.set('ms-showbot', showBot ? '1' : '0'); applyBotOpt(); });
+  $('setClose').addEventListener('click', () => $('setOv').classList.remove('show'));
+  $('setOv').addEventListener('click', e => { if (e.target.id === 'setOv') $('setOv').classList.remove('show'); });
+  applyBotOpt();
+
+  $('recBtn').addEventListener('click', () => showRecords(level));
+  $('recTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showRecords(b.dataset.level); });
+  $('recClose').addEventListener('click', () => $('recOv').classList.remove('show'));
+  $('recOv').addEventListener('click', e => { if (e.target.id === 'recOv') $('recOv').classList.remove('show'); });
+  $('ovBest').addEventListener('click', () => { if (!botUsed) { hideOverlay(); showRecords(level); } });
+
+  // PWA: cache offline + xin lưu trữ bền vững (chỉ chạy trên https hoặc localhost)
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'f' || e.key === 'F') setMode(mode === 'dig' ? 'flag' : 'dig');
+    if (e.key === 'n' || e.key === 'N') newGame();
+    if ((e.key === 'b' || e.key === 'B') && showBot) botOn ? stopBot() : startBot();
+  });
+
+  let rzT = null;
+  const debResize = () => { clearTimeout(rzT); rzT = setTimeout(onResize, 120); };
+  if ('ResizeObserver' in window) new ResizeObserver(debResize).observe($('main'));
+  window.addEventListener('resize', debResize);
+
+  // Toàn màn hình (ẩn thanh trạng thái + điều hướng Android)
+  const fsBtn = $('fs');
+  const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  const inApp = location.hash === '#app';   // chạy trong APK (WebView): app đã luôn toàn màn hình
+  if (!fsEnabled || inApp) fsBtn.style.display = 'none';
+  fsBtn.addEventListener('click', () => {
+    const d = document, el = d.documentElement;
+    const cur = d.fullscreenElement || d.webkitFullscreenElement;
+    try {
+      if (cur) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      else {
+        const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch (e) {}
+  });
+  const fsSync = () => fsBtn.classList.toggle('on', !!(document.fullscreenElement || document.webkitFullscreenElement));
+  document.addEventListener('fullscreenchange', fsSync);
+  document.addEventListener('webkitfullscreenchange', fsSync);
+
+  // Giữ màn hình sáng khi đang chơi (nếu trình duyệt hỗ trợ)
+  let wake = null;
+  async function keepAwake() {
+    try {
+      if ('wakeLock' in navigator && !wake && document.visibilityState === 'visible') {
+        wake = await navigator.wakeLock.request('screen');
+        wake.addEventListener('release', () => { wake = null; });
+      }
+    } catch (e) { wake = null; }
+  }
+  board.addEventListener('pointerdown', keepAwake);
+  $('bot').addEventListener('click', keepAwake);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') pauseGame();
+    else if (placed) keepAwake();
+  });
+  window.addEventListener('pagehide', pauseGame);
+  $('clock').addEventListener('click', pauseGame);
+  $('resume').addEventListener('click', resumeGame);
+  $('winp').addEventListener('click', explainWinProb);
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+
+  $('levelSel').value = level;
+  renderNG();
+  setMode('dig');
+  newGame();
+})();
+</script>
+</body>
+</html>
