@@ -1,6 +1,8 @@
-// Service worker: cache-first, chạy offline hoàn toàn sau lần mở đầu tiên.
-// Khi cập nhật game: đổi CACHE (vd domin-v2) để máy tải bản mới.
-const CACHE = 'domin-v14';
+// Service worker:
+//  - Trang (HTML): lấy từ mạng trước để luôn có bản mới nhất; mất mạng thì dùng bản trong cache.
+//  - Icon, manifest: lấy từ cache trước.
+// Khi cập nhật game: đổi CACHE (vd domin-v15 -> domin-v16).
+const CACHE = 'domin-v15';
 const ASSETS = ['./', './index.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
@@ -14,15 +16,26 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
+const isPage = (req, url) => req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
+
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin) return;
+  if (isPage(req, url)) {
+    e.respondWith(
+      fetch(req, { cache: 'no-cache' }).then(res => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); }
+        return res;
+      }).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(hit => hit ||
-      fetch(e.request).then(res => {
-        if (res.ok && new URL(e.request.url).origin === location.origin) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, copy));
-        }
+    caches.match(req, { ignoreSearch: true }).then(hit => hit ||
+      fetch(req).then(res => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return res;
       }).catch(() => caches.match('./index.html')))
   );

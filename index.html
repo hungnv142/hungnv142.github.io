@@ -1425,7 +1425,15 @@ const Solver = (() => {
 
   // PWA: cache offline + xin lưu trữ bền vững (chỉ chạy trên https hoặc localhost)
   if ('serviceWorker' in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Có bản mới (service worker mới tiếp quản) -> tải lại 1 lần, trừ khi đang giữa ván
+    const hadCtrl = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadCtrl || reloaded) return;
+      if (placed && !over) return;      // đang chơi: dùng bản mới ở lần mở sau
+      reloaded = true; location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
@@ -1483,6 +1491,24 @@ const Solver = (() => {
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
   // iOS Safari: gõ đúp vẫn có thể phóng to ở chỗ không phải nút bấm (bàn chơi, khoảng trống, bảng thông báo).
   // Game xử lý chạm bằng pointerup nên chặn touchend thứ hai không làm mất thao tác nào.
+  // Chặn phóng to bằng 2 ngón ở mọi vùng (iOS bỏ qua user-scalable=no)
+  document.addEventListener('touchmove', e => {
+    if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) e.preventDefault();
+  }, { passive: false });
+  // Lưới an toàn: nếu trang vẫn bị phóng to (iOS), tự trả về 100% bằng cách đặt lại thẻ viewport
+  const vpMeta = document.querySelector('meta[name=viewport]');
+  if (vpMeta && window.visualViewport) {
+    const vpBase = vpMeta.getAttribute('content');
+    let zt = null;
+    const resetZoom = () => {
+      if (visualViewport.scale <= 1.01) return;
+      vpMeta.setAttribute('content', vpBase.replace('initial-scale=1', 'initial-scale=1.0001'));
+      setTimeout(() => { vpMeta.setAttribute('content', vpBase); window.scrollTo(0, 0); }, 60);
+    };
+    visualViewport.addEventListener('resize', () => {
+      if (visualViewport.scale > 1.01) { clearTimeout(zt); zt = setTimeout(resetZoom, 300); }
+    });
+  }
   let lastTap = 0;
   document.addEventListener('touchend', e => {
     const now = Date.now();
