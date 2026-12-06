@@ -2,7 +2,7 @@
 //  - Trang (HTML): lấy từ mạng trước để luôn có bản mới nhất; mất mạng thì dùng bản trong cache.
 //  - Icon, manifest: lấy từ cache trước.
 // Khi cập nhật game: đổi CACHE (vd domin-v15 -> domin-v16).
-const CACHE = 'domin-v15';
+const CACHE = 'domin-v16';
 const ASSETS = ['./', './index.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 

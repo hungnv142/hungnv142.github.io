@@ -122,6 +122,32 @@ footer{padding:6px 12px 12px;display:flex;flex-direction:column;gap:6px}
   .lvl select{min-width:0;padding:0 28px 0 10px;font-size:14px}
   .lvl::after{right:11px}
 }
+/* Điện thoại (dọc): mỗi thanh chỉ 1 hàng, gợi ý thành thông báo nổi -> nhường chỗ cho bàn */
+@media (max-width:559px){
+  header{flex-direction:row;align-items:center;gap:5px;padding:6px 8px 2px}
+  .top{flex:0 0 auto;gap:5px}
+  .stat{flex:0 0 auto;min-width:0;max-width:none;padding:0 7px;height:42px;font-size:17px;gap:3px}
+  .stat small{font-size:12px}
+  .face{width:42px;height:42px;font-size:24px;border-radius:13px}
+  header .row{flex:1 1 auto;min-width:0;gap:5px}
+  .lvl{flex:1 1 auto;min-width:0}
+  .lvl select{width:100%;min-width:0;height:42px;padding:0 26px 0 10px}
+  .lvl::after{right:11px}
+  header .icon-btn{flex:0 0 40px;width:40px;min-height:42px}
+  footer{flex-wrap:nowrap;align-items:center;gap:5px;padding:4px 8px 6px}
+  footer .row{flex:1 1 auto;min-width:0}
+  .mode-tg{min-height:46px;padding:0 8px;gap:5px;font-size:16px}
+  #bot{flex:0 0 46px;width:46px;min-height:46px}
+  footer .icon-btn{flex:0 0 40px;width:40px;min-height:46px}
+  footer .winp{min-height:46px}
+  .hint{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+    width:max-content;max-width:92vw;z-index:5;background:rgba(19,28,46,.94);border:1px solid var(--line);
+    border-radius:12px;padding:8px 12px;font-size:13px;text-align:center;justify-content:center;
+    min-height:0;pointer-events:none;opacity:0;transition:opacity .3s;flex:0 0 auto}
+  .hint.show{opacity:1}
+  main{padding:4px}
+}
+@media (max-width:389px){ .stat small{display:none} .stat{padding:0 6px} }
 /* Tablet/màn rộng: header 1 hàng, footer 1 hàng -> dành tối đa chỗ cho bàn */
 @media (min-width:560px){
   header{flex-direction:row;align-items:center;padding:8px 10px 2px;gap:8px}
@@ -159,6 +185,24 @@ footer{padding:6px 12px 12px;display:flex;flex-direction:column;gap:6px}
     opacity:0;transition:opacity .3s}
   .hint.show{opacity:1}
   main{padding:4px 8px 8px}
+}
+/* Điện thoại cầm ngang: thanh trên gộp 1 hàng phải vừa bề ngang (kể cả vùng tai thỏ) */
+@media (orientation:landscape) and (max-height:500px){
+  header,footer{gap:5px}
+  header .row{gap:5px}
+  .stat{min-width:0;padding:0 6px;height:40px}
+  .stat small{display:none}
+  .face{width:40px;height:40px;font-size:22px}
+  .icon-btn{width:38px;min-height:40px}
+  .lvl select{min-width:0;height:40px}
+  .mode-tg{flex:0 0 auto;min-height:40px;padding:0 10px}
+  .mode-tg .ml{display:none}
+  #bot{flex:0 0 40px;width:40px;min-height:40px}
+  .winp{min-height:40px;padding:4px 8px}
+  .winp small{display:none}
+  .stat{font-size:15px}
+  .lvl select{padding:0 24px 0 9px}
+  .lvl::after{right:10px}
 }
 .overlay{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(5,9,18,.62);display:none;
   align-items:center;justify-content:center;padding:24px;z-index:10}
@@ -797,7 +841,7 @@ const Solver = (() => {
   function areaFor(W, H) {
     if (W > H && W >= 860) return [W - 16, H - 71];
     if (W >= 560) return [W - 16, H - 144];
-    return [W - 16, H - 230];
+    return [W - 8, H - 120];
   }
 
   // Một bàn chung cho cả hai hướng: nhiều ô nhất mà ô vẫn >= cỡ mục tiêu ở cả ngang lẫn dọc
@@ -805,7 +849,7 @@ const Solver = (() => {
 
   function dimsFor(lv) {
     const L = LEVELS[lv], main = $('main');
-    const cur = [Math.max(200, main.clientWidth - 16), Math.max(200, main.clientHeight - 16)];
+    const cur = [Math.max(200, main.clientWidth - padX()), Math.max(200, main.clientHeight - padY())];
     if (isPhone()) {
       // Màn ngang của điện thoại quá thấp cho một bàn chung: luôn tính cho hướng dọc
       const land = cur[0] > cur[1];
@@ -1220,10 +1264,28 @@ const Solver = (() => {
   }
   function hideOverlay() { $('overlay').classList.remove('show'); }
 
+  // Lề thực tế của vùng bàn (điện thoại 4px, tablet 8px)
+  const padOf = (a, b) => { const c = getComputedStyle($('main')), v = parseFloat(c[a]) + parseFloat(c[b]); return isFinite(v) ? v : 16; };
+  const padX = () => padOf('paddingLeft', 'paddingRight');
+  const padY = () => padOf('paddingTop', 'paddingBottom');
+
+  // Điện thoại dọc: 🧩 🔍 🏆 xuống thanh dưới để thanh trên còn 1 hàng
+  function arrangeBars() {
+    const phone = window.innerWidth < 560, ft = document.querySelector('footer');
+    const ex = $('levelSel').querySelector('option[value=expert]');
+    const fsW = getComputedStyle($('fs')).display === 'none' ? 0 : 45;   // nút ⛶ chiếm thêm chỗ trên thanh trên
+    if (ex) ex.textContent = phone && window.innerWidth - fsW < 360 ? 'C.gia' : 'Chuyên gia';
+    for (const id of ['ng', 'zoom', 'recBtn']) {
+      const el = $(id);
+      if (phone && el.parentNode !== ft) ft.insertBefore(el, $('hint'));
+      if (!phone && el.parentNode === ft) $('setBtn').parentNode.insertBefore(el, id === 'recBtn' ? $('setBtn') : $('fs'));
+    }
+  }
+
   // Kích thước ô lớn nhất vừa vùng bàn cho lưới r x c
   function fit(r, c) {
     const main = $('main');
-    const w = main.clientWidth - 16, h = main.clientHeight - 16;
+    const w = main.clientWidth - padX(), h = main.clientHeight - padY();
     return Math.min((w - (c - 1) * GAP) / c, (h - (r - 1) * GAP) / r);
   }
 
@@ -1252,6 +1314,7 @@ const Solver = (() => {
   }
 
   function onResize() {
+    arrangeBars();
     if (!R) return;
     if (!placed && !generating) {
       // Chưa chạm ô nào: bàn chung chỉ cần lật; nếu cửa sổ đổi cỡ thật (máy tính) thì dựng lại
@@ -1520,6 +1583,7 @@ const Solver = (() => {
   $('levelSel').value = level;
   renderNG();
   setMode('dig');
+  arrangeBars();
   newGame();
 })();
 </script>
